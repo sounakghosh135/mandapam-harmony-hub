@@ -120,18 +120,32 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // The shell (nav highlight, auth redirect, store-derived badges) is decided in
+  // the browser, so server markup could never match the first client render.
+  // React 19 turns that mismatch into a thrown error in production, which is
+  // what showed "This page didn't load" on the published site. Rendering the
+  // shell only after mount keeps hydration identical on server and client.
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     hydrate();
+    setMounted(true);
   }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </AppShell>
-      <Toaster position="top-center" />
+      {mounted ? (
+        <>
+          <AppShell>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </AppShell>
+          <Toaster position="top-center" />
+        </>
+      ) : (
+        <div className="min-h-screen bg-background" />
+      )}
     </QueryClientProvider>
   );
 }
+
