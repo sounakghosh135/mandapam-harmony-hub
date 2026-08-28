@@ -825,9 +825,22 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+/** True when the menu is still the original 16-item demo list the app shipped with. */
+function isLegacyDemoMenu(menu: MenuItem[]): boolean {
+  return menu.length === 16 && menu.every((m, i) => m.id === `M-${100 + i}`);
+}
+
+/** Swap the untouched demo menu for the current restaurant menu; returns true if swapped. */
+function migrateLegacyMenu(): boolean {
+  if (!isLegacyDemoMenu(state.menu)) return false;
+  state = { ...state, menu: seed().menu };
+  return true;
+}
+
 /** Merge a snapshot coming from the cloud without pushing it back up. */
 export function applyRemoteState(next: Partial<ErpState>) {
   state = { ...seed(), ...next, settings: { ...seed().settings, ...next.settings } };
+  const migrated = migrateLegacyMenu();
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(KEY, JSON.stringify(state));
@@ -836,6 +849,9 @@ export function applyRemoteState(next: Partial<ErpState>) {
     }
   }
   listeners.forEach((l) => l());
+  // Push the migrated menu back up once the sync hook is wired (it is set
+  // right after this merge), so other devices pick up the new menu too.
+  if (migrated) setTimeout(() => pushRemote?.(state), 1500);
 }
 
 export function hydrate() {
@@ -845,6 +861,10 @@ export function hydrate() {
     if (raw) {
       const parsed = JSON.parse(raw) as ErpState;
       state = { ...state, ...parsed, settings: { ...state.settings, ...parsed.settings } };
+      if (migrateLegacyMenu()) {
+        emit();
+        return;
+      }
       listeners.forEach((l) => l());
     }
   } catch {
