@@ -122,10 +122,10 @@ export function Invoice({
       </div>
 
       <div className="print-hide mt-4 flex flex-wrap gap-2">
-        <button onClick={() => window.print()} className={btn.primary}>
+        <button onClick={() => printBill(billData)} className={btn.primary}>
           <Printer className="h-4 w-4" /> Print bill
         </button>
-        <button onClick={download} className={cn(btn.ghost)}>
+        <button onClick={() => downloadBill(billData)} className={cn(btn.ghost)}>
           <Download className="h-4 w-4" /> Download invoice
         </button>
       </div>
