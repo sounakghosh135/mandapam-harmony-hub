@@ -1,6 +1,7 @@
 import { Printer, Download } from "lucide-react";
 import { btn } from "./ui";
 import { inr, prettyDate, today, useErp } from "@/lib/erp-store";
+import { downloadBill, printBill, type BillPrintData } from "./bill-print";
 import { cn } from "@/lib/utils";
 
 export interface InvoiceLine {
