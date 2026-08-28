@@ -1,6 +1,7 @@
 import { Printer, Download } from "lucide-react";
 import { btn } from "./ui";
 import { inr, prettyDate, today, useErp } from "@/lib/erp-store";
+import { downloadBill, printBill, type BillPrintData } from "./bill-print";
 import { cn } from "@/lib/utils";
 
 export interface InvoiceLine {
@@ -34,32 +35,25 @@ export function Invoice({
   const tax = gst ? ((sub - disc) * s.settings.gstPercent) / 100 : 0;
   const total = sub - disc + tax;
 
-  const download = () => {
-    const rows = lines
-      .map(
-        (l) =>
-          `<tr><td>${l.desc}</td><td style="text-align:center">${l.qty}</td><td style="text-align:right">${inr(
-            l.rate,
-          )}</td><td style="text-align:right">${inr(l.qty * l.rate)}</td></tr>`,
-      )
-      .join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${invoiceNo}</title>
-<style>body{font-family:Georgia,serif;padding:32px;color:#231a17}h1{color:#7A1F1F;margin:0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #ddd;padding:8px;font-size:14px}th{background:#faf5e9;text-align:left}.tot{margin-top:16px;font-size:15px}.g{color:#C9A227}</style></head>
-<body><h1>${s.settings.business}</h1><p>${s.settings.address}<br/>${s.settings.phone} · GSTIN ${s.settings.gstin}</p>
-<hr/><p><b>Invoice</b> ${invoiceNo}<br/><b>Date</b> ${prettyDate(today())}<br/><b>Customer</b> ${customer}</p>
-<table><thead><tr><th>Description</th><th style="text-align:center">Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="tot"><p>Subtotal: ${inr(sub)}</p><p>Discount: -${inr(disc)}</p><p>GST (${s.settings.gstPercent}%): ${inr(
-      tax,
-    )}</p><p><b>Total: ${inr(total)}</b></p><p>Paid: ${inr(paid)} ${mode ? `(${mode})` : ""}</p><p>Balance: ${inr(
-      Math.max(0, total - paid),
-    )}</p></div>
-<p class="g">Thank you for choosing ${s.settings.business}</p></body></html>`;
-    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${invoiceNo}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const billData: BillPrintData = {
+    invoiceNo,
+    customer,
+    ...(meta ? { meta } : {}),
+    lines,
+    business: s.settings.business,
+    address: s.settings.address,
+    phone: s.settings.phone,
+    gstin: s.settings.gstin,
+    gstPercent: s.settings.gstPercent,
+    gst,
+    discountPct,
+    sub,
+    disc,
+    tax,
+    total,
+    paid,
+    ...(mode ? { mode } : {}),
+    date: prettyDate(today()),
   };
 
   return (
@@ -128,10 +122,10 @@ export function Invoice({
       </div>
 
       <div className="print-hide mt-4 flex flex-wrap gap-2">
-        <button onClick={() => window.print()} className={btn.primary}>
+        <button onClick={() => printBill(billData)} className={btn.primary}>
           <Printer className="h-4 w-4" /> Print bill
         </button>
-        <button onClick={download} className={cn(btn.ghost)}>
+        <button onClick={() => downloadBill(billData)} className={cn(btn.ghost)}>
           <Download className="h-4 w-4" /> Download invoice
         </button>
       </div>
