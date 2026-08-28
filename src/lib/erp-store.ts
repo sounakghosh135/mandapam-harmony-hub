@@ -587,7 +587,7 @@ function seed(): ErpState {
     {
       id: "OR-5021",
       tableId: "T-1",
-      lines: mkLines([0, 4, 2], [1, 4, 1]),
+      lines: mkLines(["Paneer Butter Masala", "Butter Naan", "Veg. Dum Biriyani"], [1, 4, 1]),
       status: "served",
       createdAt: minsAgo(54),
       discount: 0,
@@ -597,7 +597,7 @@ function seed(): ErpState {
     {
       id: "OR-5022",
       tableId: "T-3",
-      lines: mkLines([7, 5, 1], [1, 3, 1]),
+      lines: mkLines(["Paneer Tikka", "Tandoori Roti", "Dal Tadka"], [1, 3, 1]),
       status: "preparing",
       createdAt: minsAgo(14),
       discount: 0,
@@ -607,7 +607,7 @@ function seed(): ErpState {
     {
       id: "OR-5023",
       tableId: "T-5",
-      lines: mkLines([3, 12], [2, 2]),
+      lines: mkLines(["Chicken Dum Biriyani", "Milk Tea"], [2, 2]),
       status: "ready",
       createdAt: minsAgo(26),
       discount: 5,
@@ -617,7 +617,7 @@ function seed(): ErpState {
     {
       id: "OR-5024",
       tableId: "T-6",
-      lines: mkLines([15, 9], [2, 2]),
+      lines: mkLines(["Chicken Thali", "Masala Papad"], [2, 2]),
       status: "served",
       createdAt: minsAgo(72),
       discount: 0,
@@ -627,7 +627,7 @@ function seed(): ErpState {
     {
       id: "OR-5025",
       tableId: "T-11",
-      lines: mkLines([8, 11], [1, 2]),
+      lines: mkLines(["Paneer Chilly", "Milk Coffee"], [1, 2]),
       status: "new",
       createdAt: minsAgo(4),
       discount: 0,
@@ -637,7 +637,7 @@ function seed(): ErpState {
     {
       id: "OR-5019",
       tableId: "T-2",
-      lines: mkLines([14, 13], [3, 3]),
+      lines: mkLines(["Veg. Thali", "Fresh Lime Soda"], [3, 3]),
       status: "served",
       createdAt: minsAgo(180),
       discount: 0,
@@ -648,7 +648,7 @@ function seed(): ErpState {
     {
       id: "OR-5018",
       tableId: "T-8",
-      lines: mkLines([6, 0, 4], [2, 1, 4]),
+      lines: mkLines(["Masala Papad", "Paneer Butter Masala", "Butter Naan"], [2, 1, 4]),
       status: "served",
       createdAt: minsAgo(240),
       discount: 10,
