@@ -685,6 +685,22 @@ function seed(): ErpState {
     },
   ];
 
+  // Each demo order starts life as one KOT holding all of its items.
+  const orders: Order[] = baseOrders.map((o, i) => ({
+    ...o,
+    kots: [
+      {
+        no: pad3(i + 1),
+        date: iso(new Date(o.createdAt)),
+        createdAt: o.createdAt,
+        lines: o.lines.map((l) => ({ ...l })),
+      },
+    ],
+    ...(o.paid ? { billNo: pad3(i + 1), billDate: iso(new Date(o.createdAt)) } : {}),
+  }));
+
+
+
   const payments: Payment[] = [
     ...roomBookings.slice(0, 8).map((b, i) => ({
       id: `P-${900 + i}`,
