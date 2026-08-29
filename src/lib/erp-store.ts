@@ -80,17 +80,34 @@ export interface OrderLine {
   notes?: string | undefined;
 }
 
+/** A single kitchen order ticket. Multiple KOTs belong to one running bill. */
+export interface Kot {
+  /** 3-digit daily serial, e.g. "001". */
+  no: string;
+  /** Business date the serial belongs to (YYYY-MM-DD). */
+  date: string;
+  createdAt: string;
+  lines: OrderLine[];
+}
+
 export interface Order {
   id: string;
   tableId: string;
+  /** Accumulated running bill — every KOT's items merged together. */
   lines: OrderLine[];
+  /** Individual kitchen tickets sent for this running bill. */
+  kots: Kot[];
   status: OrderStatus;
   createdAt: string;
   discount: number;
   gst: boolean;
   paid: boolean;
   mode?: PaymentMode | undefined;
+  /** 3-digit daily bill serial, assigned when the bill is settled. */
+  billNo?: string | undefined;
+  billDate?: string | undefined;
 }
+
 
 export interface Payment {
   id: string;
@@ -142,6 +159,14 @@ export interface Settings {
   restaurantClose: string;
 }
 
+/** Independent daily serial counters for KOTs and bills. */
+export interface Counters {
+  kotDate: string;
+  kotSeq: number;
+  billDate: string;
+  billSeq: number;
+}
+
 export interface ErpState {
   rooms: Room[];
   roomBookings: RoomBooking[];
@@ -155,11 +180,16 @@ export interface ErpState {
   audit: AuditEntry[];
   history: DayRevenue[];
   settings: Settings;
+  counters: Counters;
 }
+
 
 /* ------------------------------------------------------------- date utils */
 
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** 3-digit serial formatting: 1 → "001". */
+export const pad3 = (n: number) => String(n).padStart(3, "0");
+
 export const today = () => iso(new Date());
 export const addDays = (d: string | Date, n: number) => {
   const base = typeof d === "string" ? new Date(d + "T00:00:00") : new Date(d);
@@ -583,7 +613,7 @@ function seed(): ErpState {
       return { itemId: m.id, name: m.name, price: m.price, qty: qty[k]! };
     });
 
-  const orders: Order[] = [
+  const baseOrders: Omit<Order, "kots">[] = [
     {
       id: "OR-5021",
       tableId: "T-1",
@@ -657,6 +687,22 @@ function seed(): ErpState {
       mode: "Cash",
     },
   ];
+
+  // Each demo order starts life as one KOT holding all of its items.
+  const orders: Order[] = baseOrders.map((o, i) => ({
+    ...o,
+    kots: [
+      {
+        no: pad3(i + 1),
+        date: iso(new Date(o.createdAt)),
+        createdAt: o.createdAt,
+        lines: o.lines.map((l) => ({ ...l })),
+      },
+    ],
+    ...(o.paid ? { billNo: pad3(i + 1), billDate: iso(new Date(o.createdAt)) } : {}),
+  }));
+
+
 
   const payments: Payment[] = [
     ...roomBookings.slice(0, 8).map((b, i) => ({
@@ -798,7 +844,14 @@ function seed(): ErpState {
       restaurantOpen: "07:00",
       restaurantClose: "23:00",
     },
+    counters: {
+      kotDate: t,
+      kotSeq: orders.length,
+      billDate: t,
+      billSeq: orders.filter((o) => o.paid).length,
+    },
   };
+
 }
 
 /* ------------------------------------------------------------------ store */
@@ -837,9 +890,45 @@ function migrateLegacyMenu(): boolean {
   return true;
 }
 
+/**
+ * Bring a persisted snapshot up to the current shape: every order needs a
+ * `kots` array and the state needs daily serial counters.
+ */
+function normalizeState(s: ErpState): ErpState {
+  const orders = (s.orders ?? []).map((o, i) => {
+    if (Array.isArray(o.kots) && o.kots.length > 0) return o;
+    return {
+      ...o,
+      kots: [
+        {
+          no: pad3(i + 1),
+          date: iso(new Date(o.createdAt)),
+          createdAt: o.createdAt,
+          lines: (o.lines ?? []).map((l) => ({ ...l })),
+        },
+      ],
+    };
+  });
+  const c = s.counters;
+  const counters: Counters =
+    c && typeof c.kotSeq === "number" && typeof c.billSeq === "number"
+      ? c
+      : {
+          kotDate: today(),
+          kotSeq: orders.reduce((n, o) => n + o.kots.length, 0),
+          billDate: today(),
+          billSeq: orders.filter((o) => o.paid).length,
+        };
+  return { ...s, orders, counters };
+}
+
 /** Merge a snapshot coming from the cloud without pushing it back up. */
 export function applyRemoteState(next: Partial<ErpState>) {
-  state = { ...seed(), ...next, settings: { ...seed().settings, ...next.settings } };
+  state = normalizeState({
+    ...seed(),
+    ...next,
+    settings: { ...seed().settings, ...next.settings },
+  });
   const migrated = migrateLegacyMenu();
   if (typeof window !== "undefined") {
     try {
@@ -860,7 +949,11 @@ export function hydrate() {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ErpState;
-      state = { ...state, ...parsed, settings: { ...state.settings, ...parsed.settings } };
+      state = normalizeState({
+        ...state,
+        ...parsed,
+        settings: { ...state.settings, ...parsed.settings },
+      });
       if (migrateLegacyMenu()) {
         emit();
         return;
@@ -871,6 +964,7 @@ export function hydrate() {
     /* ignore */
   }
 }
+
 
 export function resetDemo() {
   state = seed();
@@ -920,6 +1014,46 @@ function commit(patch: Partial<ErpState>) {
   state = { ...state, ...patch };
   emit();
 }
+
+/* ------------------------------------------------- daily serial counters */
+
+/** Next KOT serial for today, without consuming it. */
+export function peekKotNo(s: ErpState = state) {
+  const t = today();
+  return pad3(s.counters.kotDate === t ? s.counters.kotSeq + 1 : 1);
+}
+
+/** Next bill serial for today, without consuming it. */
+export function peekBillNo(s: ErpState = state) {
+  const t = today();
+  return pad3(s.counters.billDate === t ? s.counters.billSeq + 1 : 1);
+}
+
+/** Consume the next KOT serial (resets to 001 on a new day). */
+function takeKotNo(): { no: string; counters: Counters } {
+  const t = today();
+  const seq = state.counters.kotDate === t ? state.counters.kotSeq + 1 : 1;
+  return { no: pad3(seq), counters: { ...state.counters, kotDate: t, kotSeq: seq } };
+}
+
+/** Consume the next bill serial (resets to 001 on a new day). */
+function takeBillNo(): { no: string; counters: Counters } {
+  const t = today();
+  const seq = state.counters.billDate === t ? state.counters.billSeq + 1 : 1;
+  return { no: pad3(seq), counters: { ...state.counters, billDate: t, billSeq: seq } };
+}
+
+/** Merge new lines into an existing running-bill line list. */
+function mergeLines(existing: OrderLine[], incoming: OrderLine[]): OrderLine[] {
+  const out = existing.map((l) => ({ ...l }));
+  for (const inc of incoming) {
+    const found = out.find((l) => l.itemId === inc.itemId && (l.notes ?? "") === (inc.notes ?? ""));
+    if (found) found.qty += inc.qty;
+    else out.push({ ...inc });
+  }
+  return out;
+}
+
 
 /* ---------------------------------------------------------------- actions */
 
