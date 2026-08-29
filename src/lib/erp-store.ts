@@ -844,7 +844,14 @@ function seed(): ErpState {
       restaurantOpen: "07:00",
       restaurantClose: "23:00",
     },
+    counters: {
+      kotDate: t,
+      kotSeq: orders.length,
+      billDate: t,
+      billSeq: orders.filter((o) => o.paid).length,
+    },
   };
+
 }
 
 /* ------------------------------------------------------------------ store */
