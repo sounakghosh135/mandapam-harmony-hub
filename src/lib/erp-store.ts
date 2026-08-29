@@ -80,17 +80,34 @@ export interface OrderLine {
   notes?: string | undefined;
 }
 
+/** A single kitchen order ticket. Multiple KOTs belong to one running bill. */
+export interface Kot {
+  /** 3-digit daily serial, e.g. "001". */
+  no: string;
+  /** Business date the serial belongs to (YYYY-MM-DD). */
+  date: string;
+  createdAt: string;
+  lines: OrderLine[];
+}
+
 export interface Order {
   id: string;
   tableId: string;
+  /** Accumulated running bill — every KOT's items merged together. */
   lines: OrderLine[];
+  /** Individual kitchen tickets sent for this running bill. */
+  kots: Kot[];
   status: OrderStatus;
   createdAt: string;
   discount: number;
   gst: boolean;
   paid: boolean;
   mode?: PaymentMode | undefined;
+  /** 3-digit daily bill serial, assigned when the bill is settled. */
+  billNo?: string | undefined;
+  billDate?: string | undefined;
 }
+
 
 export interface Payment {
   id: string;
