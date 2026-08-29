@@ -187,6 +187,9 @@ export interface ErpState {
 /* ------------------------------------------------------------- date utils */
 
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** 3-digit serial formatting: 1 → "001". */
+export const pad3 = (n: number) => String(n).padStart(3, "0");
+
 export const today = () => iso(new Date());
 export const addDays = (d: string | Date, n: number) => {
   const base = typeof d === "string" ? new Date(d + "T00:00:00") : new Date(d);
