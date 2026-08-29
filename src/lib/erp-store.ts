@@ -890,9 +890,45 @@ function migrateLegacyMenu(): boolean {
   return true;
 }
 
+/**
+ * Bring a persisted snapshot up to the current shape: every order needs a
+ * `kots` array and the state needs daily serial counters.
+ */
+function normalizeState(s: ErpState): ErpState {
+  const orders = (s.orders ?? []).map((o, i) => {
+    if (Array.isArray(o.kots) && o.kots.length > 0) return o;
+    return {
+      ...o,
+      kots: [
+        {
+          no: pad3(i + 1),
+          date: iso(new Date(o.createdAt)),
+          createdAt: o.createdAt,
+          lines: (o.lines ?? []).map((l) => ({ ...l })),
+        },
+      ],
+    };
+  });
+  const c = s.counters;
+  const counters: Counters =
+    c && typeof c.kotSeq === "number" && typeof c.billSeq === "number"
+      ? c
+      : {
+          kotDate: today(),
+          kotSeq: orders.reduce((n, o) => n + o.kots.length, 0),
+          billDate: today(),
+          billSeq: orders.filter((o) => o.paid).length,
+        };
+  return { ...s, orders, counters };
+}
+
 /** Merge a snapshot coming from the cloud without pushing it back up. */
 export function applyRemoteState(next: Partial<ErpState>) {
-  state = { ...seed(), ...next, settings: { ...seed().settings, ...next.settings } };
+  state = normalizeState({
+    ...seed(),
+    ...next,
+    settings: { ...seed().settings, ...next.settings },
+  });
   const migrated = migrateLegacyMenu();
   if (typeof window !== "undefined") {
     try {
@@ -913,7 +949,11 @@ export function hydrate() {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as ErpState;
-      state = { ...state, ...parsed, settings: { ...state.settings, ...parsed.settings } };
+      state = normalizeState({
+        ...state,
+        ...parsed,
+        settings: { ...state.settings, ...parsed.settings },
+      });
       if (migrateLegacyMenu()) {
         emit();
         return;
@@ -924,6 +964,7 @@ export function hydrate() {
     /* ignore */
   }
 }
+
 
 export function resetDemo() {
   state = seed();
