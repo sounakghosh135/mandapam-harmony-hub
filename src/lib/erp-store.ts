@@ -159,6 +159,14 @@ export interface Settings {
   restaurantClose: string;
 }
 
+/** Independent daily serial counters for KOTs and bills. */
+export interface Counters {
+  kotDate: string;
+  kotSeq: number;
+  billDate: string;
+  billSeq: number;
+}
+
 export interface ErpState {
   rooms: Room[];
   roomBookings: RoomBooking[];
@@ -172,7 +180,9 @@ export interface ErpState {
   audit: AuditEntry[];
   history: DayRevenue[];
   settings: Settings;
+  counters: Counters;
 }
+
 
 /* ------------------------------------------------------------- date utils */
 
