@@ -1015,6 +1015,46 @@ function commit(patch: Partial<ErpState>) {
   emit();
 }
 
+/* ------------------------------------------------- daily serial counters */
+
+/** Next KOT serial for today, without consuming it. */
+export function peekKotNo(s: ErpState = state) {
+  const t = today();
+  return pad3(s.counters.kotDate === t ? s.counters.kotSeq + 1 : 1);
+}
+
+/** Next bill serial for today, without consuming it. */
+export function peekBillNo(s: ErpState = state) {
+  const t = today();
+  return pad3(s.counters.billDate === t ? s.counters.billSeq + 1 : 1);
+}
+
+/** Consume the next KOT serial (resets to 001 on a new day). */
+function takeKotNo(): { no: string; counters: Counters } {
+  const t = today();
+  const seq = state.counters.kotDate === t ? state.counters.kotSeq + 1 : 1;
+  return { no: pad3(seq), counters: { ...state.counters, kotDate: t, kotSeq: seq } };
+}
+
+/** Consume the next bill serial (resets to 001 on a new day). */
+function takeBillNo(): { no: string; counters: Counters } {
+  const t = today();
+  const seq = state.counters.billDate === t ? state.counters.billSeq + 1 : 1;
+  return { no: pad3(seq), counters: { ...state.counters, billDate: t, billSeq: seq } };
+}
+
+/** Merge new lines into an existing running-bill line list. */
+function mergeLines(existing: OrderLine[], incoming: OrderLine[]): OrderLine[] {
+  const out = existing.map((l) => ({ ...l }));
+  for (const inc of incoming) {
+    const found = out.find((l) => l.itemId === inc.itemId && (l.notes ?? "") === (inc.notes ?? ""));
+    if (found) found.qty += inc.qty;
+    else out.push({ ...inc });
+  }
+  return out;
+}
+
+
 /* ---------------------------------------------------------------- actions */
 
 export const actions = {
