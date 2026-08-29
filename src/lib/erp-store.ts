@@ -610,7 +610,7 @@ function seed(): ErpState {
       return { itemId: m.id, name: m.name, price: m.price, qty: qty[k]! };
     });
 
-  const orders: Order[] = [
+  const baseOrders: Omit<Order, "kots">[] = [
     {
       id: "OR-5021",
       tableId: "T-1",
